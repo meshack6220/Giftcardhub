@@ -11,12 +11,104 @@ const demoUser: User = {
 
 const sampleCards: Record<
   string,
-  { value: number; currency: string; expiresAt: string }
+  { value: number; currency: string; expiresAt: string; brandId: string }
 > = {
-  'GIFT-2025-ABCD-1234': { value: 50, currency: 'USD', expiresAt: '2027-12-31' },
-  'REDE-EMED-1234-5678': { value: 25, currency: 'USD', expiresAt: '2027-06-30' },
-  'EXPI-RED0-1234-5678': { value: 40, currency: 'USD', expiresAt: '2024-01-01' },
-  'RATE-LIMI-1234-5678': { value: 75, currency: 'USD', expiresAt: '2027-08-15' },
+  GIFT2025ABCD1234: {
+    value: 50,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'steam',
+  },
+  REDEEMED12345678: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-06-30',
+    brandId: 'amazon',
+  },
+  EXPIRED012345678: {
+    value: 40,
+    currency: 'USD',
+    expiresAt: '2024-01-01',
+    brandId: 'google-play',
+  },
+  RATELIMI12345678: {
+    value: 75,
+    currency: 'USD',
+    expiresAt: '2027-08-15',
+    brandId: 'razer-gold',
+  },
+  AMAZONDEMO0001: {
+    value: 30,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'amazon',
+  },
+  GOOGLEPLAY0001: {
+    value: 20,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'google-play',
+  },
+  RAZERGOLD0001: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'razer-gold',
+  },
+  APPLEGIFT0001: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'apple',
+  },
+  PLAYSTATION0001: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'playstation',
+  },
+  XBOXGIFT0001: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'xbox',
+  },
+  ROBLOXGIFT0001: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'roblox',
+  },
+  NETFLIXGIFT01: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'netflix',
+  },
+  SPOTIFYGIFT01: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'spotify',
+  },
+  NINTENDOGIFT01: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'nintendo-eshop',
+  },
+  WALMARTGIFT01: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'walmart',
+  },
+  OTHERGIFT0001: {
+    value: 25,
+    currency: 'USD',
+    expiresAt: '2027-12-31',
+    brandId: 'other',
+  },
 }
 
 const redeemed = new Set<string>()
@@ -29,6 +121,7 @@ let authenticatedUser: User | null = null
 const history: Redemption[] = [
   {
     id: 'RDM-10482',
+    brandId: 'steam',
     amount: 25,
     currency: 'USD',
     status: 'completed',
@@ -37,6 +130,7 @@ const history: Redemption[] = [
   },
   {
     id: 'RDM-10391',
+    brandId: 'amazon',
     amount: 40,
     currency: 'USD',
     status: 'completed',
@@ -45,11 +139,19 @@ const history: Redemption[] = [
   },
 ]
 
-function cardResult(code: string) {
-  const card = sampleCards[code]
-  if (!card)
-    return { status: 'invalid' as const, value: 0, currency: 'USD', expiresAt: '' }
-  if (redeemed.has(code) || code === 'REDE-EMED-1234-5678') {
+function cardResult(code: string, brandId: string) {
+  const normalizedCode = code.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const card = sampleCards[normalizedCode]
+  if (!card || card.brandId !== brandId) {
+    return {
+      status: 'invalid' as const,
+      value: 0,
+      currency: 'USD',
+      expiresAt: '',
+      brandId,
+    }
+  }
+  if (redeemed.has(normalizedCode) || normalizedCode === 'REDEEMED12345678') {
     return { status: 'redeemed' as const, ...card }
   }
   if (new Date(card.expiresAt) < new Date())
@@ -71,8 +173,11 @@ export const handlers = [
         { status: 401 },
       )
     }
-    const { code } = (await request.json()) as { code: string }
-    if (code === 'RATE-LIMI-1234-5678') {
+    const { code, brandId } = (await request.json()) as {
+      code: string
+      brandId: string
+    }
+    if (code.replace(/[^A-Z0-9]/g, '') === 'RATELIMI12345678') {
       return HttpResponse.json(
         {
           error: {
@@ -84,7 +189,7 @@ export const handlers = [
         { status: 429 },
       )
     }
-    return HttpResponse.json(cardResult(code))
+    return HttpResponse.json(cardResult(code, brandId))
   }),
   http.post('/api/giftcards/balance', async ({ request }) => {
     await delay(250)
@@ -99,8 +204,11 @@ export const handlers = [
         { status: 401 },
       )
     }
-    const { code } = (await request.json()) as { code: string }
-    if (code === 'RATE-LIMI-1234-5678') {
+    const { code, brandId } = (await request.json()) as {
+      code: string
+      brandId: string
+    }
+    if (code.replace(/[^A-Z0-9]/g, '') === 'RATELIMI12345678') {
       return HttpResponse.json(
         {
           error: {
@@ -112,7 +220,7 @@ export const handlers = [
         { status: 429 },
       )
     }
-    return HttpResponse.json(cardResult(code))
+    return HttpResponse.json(cardResult(code, brandId))
   }),
   http.post('/api/giftcards/redeem', async ({ request }) => {
     await delay(300)
@@ -127,11 +235,12 @@ export const handlers = [
         { status: 401 },
       )
     }
-    const { code, destination } = (await request.json()) as {
+    const { code, brandId, destination } = (await request.json()) as {
       code: string
+      brandId: string
       destination: { type: 'wallet' } | { type: 'email'; email: string }
     }
-    const status = cardResult(code)
+    const status = cardResult(code, brandId)
     if (status.status !== 'valid') {
       return HttpResponse.json(
         {
@@ -143,12 +252,13 @@ export const handlers = [
         { status: 409 },
       )
     }
-    redeemed.add(code)
+    redeemed.add(code.replace(/[^A-Z0-9]/g, ''))
     const newBalance =
       destination.type === 'wallet' ? (walletBalance += status.value) : walletBalance
     const redeemedAt = new Date().toISOString()
     const redemption = {
       redemptionId: `RDM-${Math.floor(10000 + Math.random() * 89999)}`,
+      brandId,
       amount: status.value,
       currency: status.currency,
       newBalance,
@@ -156,6 +266,7 @@ export const handlers = [
     }
     history.unshift({
       id: redemption.redemptionId,
+      brandId,
       amount: redemption.amount,
       currency: redemption.currency,
       status: 'completed',

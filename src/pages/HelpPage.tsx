@@ -15,7 +15,7 @@ const faqs = [
   {
     question: 'Why is my code showing as invalid?',
     answer:
-      'Check that you entered all 16 characters, including letters and numbers. Codes are not case-sensitive.',
+      'Check that you selected the card’s brand and entered the code correctly. Codes can be 8–32 letters or numbers; spaces and dashes are optional.',
   },
   {
     question: 'What does an expired status mean?',

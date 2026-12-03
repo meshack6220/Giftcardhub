@@ -3,6 +3,7 @@ import request from 'supertest'
 import { createApp, dispatchOutboxOnce } from './app.js'
 import { loadConfig } from './config.js'
 import { openDatabase } from './database.js'
+import { hashSecret } from './crypto.js'
 import type { Mailer } from './types.js'
 
 function setup() {
@@ -29,7 +30,7 @@ function setup() {
     },
   }
   const app = createApp({ db, config, mailer })
-  return { app, db, codes, receipts, resetLinks, mailer }
+  return { app, db, config, codes, receipts, resetLinks, mailer }
 }
 
 async function registerAndVerify(
@@ -77,6 +78,37 @@ describe('Giftly API', () => {
     expect(verified.body.isVerified).toBe(true)
     expect(verified.headers['set-cookie'][0]).toContain('HttpOnly')
     expect((await agent.get('/api/me')).body.email).toBe('casey@example.com')
+  })
+
+  it('matches gift card codes to the selected brand and accepts varied code lengths', async () => {
+    const context = setup()
+    databases.push(context.db)
+    const agent = await registerAndVerify(context.app)
+    await agent.post('/api/auth/verify-email').send({
+      email: 'casey@example.com',
+      code: context.codes[0],
+    })
+    context.db
+      .prepare(
+        `INSERT INTO gift_cards
+         (code_hash, initial_value, remaining_value, currency, expires_at, brand_id)
+         VALUES (?, 20, 20, 'USD', '2027-12-31', 'steam')`,
+      )
+      .run(hashSecret('STEAM123', context.config.giftCardPepper))
+
+    const wrongBrand = await agent
+      .post('/api/giftcards/validate')
+      .send({ code: 'STEAM123', brandId: 'amazon' })
+    const correctBrand = await agent
+      .post('/api/giftcards/validate')
+      .send({ code: 'STEAM123', brandId: 'steam' })
+
+    expect(wrongBrand.body.status).toBe('invalid')
+    expect(correctBrand.body).toMatchObject({
+      status: 'valid',
+      value: 20,
+      brandId: 'steam',
+    })
   })
 
   it('allows a verification resend after SMTP delivery fails and logs only safe details', async () => {
@@ -129,6 +161,7 @@ describe('Giftly API', () => {
       .set('Idempotency-Key', 'test-redemption-once')
       .send({
         code: 'GIFT-2025-ABCD-1234',
+        brandId: 'steam',
         destination: { type: 'wallet' },
       })
     expect(first.status).toBe(200)
@@ -139,6 +172,7 @@ describe('Giftly API', () => {
       .set('Idempotency-Key', 'test-redemption-once')
       .send({
         code: 'GIFT-2025-ABCD-1234',
+        brandId: 'steam',
         destination: { type: 'wallet' },
       })
     expect(replay.body).toEqual(first.body)
@@ -160,12 +194,17 @@ describe('Giftly API', () => {
     await agent
       .post('/api/giftcards/redeem')
       .set('Idempotency-Key', 'reused-key')
-      .send({ code: 'GIFT-2025-ABCD-1234', destination: { type: 'wallet' } })
+      .send({
+        code: 'GIFT-2025-ABCD-1234',
+        brandId: 'steam',
+        destination: { type: 'wallet' },
+      })
     const conflict = await agent
       .post('/api/giftcards/redeem')
       .set('Idempotency-Key', 'reused-key')
       .send({
         code: 'GIFT-2025-ABCD-1234',
+        brandId: 'steam',
         destination: { type: 'email', email: 'recipient@example.com' },
       })
 

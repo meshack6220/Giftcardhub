@@ -26,10 +26,10 @@ The frontend uses `VITE_API_URL` as the Axios base URL and sends JSON with crede
 
 ### `POST /api/giftcards/validate`
 
-Request:
+Request (codes accept 8–32 letters or numbers; spaces and dashes are ignored):
 
 ```json
-{ "code": "GIFT-2025-ABCD-1234" }
+{ "code": "GIFT-2025-ABCD-1234", "brandId": "steam" }
 ```
 
 Response (`200`):
@@ -39,11 +39,12 @@ Response (`200`):
   "status": "valid",
   "value": 50,
   "currency": "USD",
-  "expiresAt": "2027-12-31"
+  "expiresAt": "2027-12-31",
+  "brandId": "steam"
 }
 ```
 
-`status` is `valid`, `redeemed`, `expired`, or `invalid`. For non-valid statuses, include the card value, currency, and expiry when known; otherwise use the standard error shape and a suitable status code.
+`brandId` must match the imported card. Supported IDs are `amazon`, `steam`, `google-play`, `razer-gold`, `apple`, `playstation`, `xbox`, `roblox`, `netflix`, `spotify`, `nintendo-eshop`, `walmart`, and `other`. A mismatched brand returns `status: "invalid"`. `status` can also be `redeemed` or `expired`.
 
 ### `POST /api/giftcards/redeem`
 
@@ -52,6 +53,7 @@ Request:
 ```json
 {
   "code": "GIFT-2025-ABCD-1234",
+  "brandId": "steam",
   "destination": { "type": "wallet" }
 }
 ```
@@ -61,6 +63,7 @@ or:
 ```json
 {
   "code": "GIFT-2025-ABCD-1234",
+  "brandId": "steam",
   "destination": { "type": "email", "email": "recipient@example.com" }
 }
 ```
@@ -72,6 +75,7 @@ Response (`200`):
 ```json
 {
   "redemptionId": "RDM-10482",
+  "brandId": "steam",
   "amount": 50,
   "currency": "USD",
   "newBalance": 175,
@@ -86,7 +90,7 @@ Response (`200`):
 Request:
 
 ```json
-{ "code": "GIFT-2025-ABCD-1234" }
+{ "code": "GIFT-2025-ABCD-1234", "brandId": "steam" }
 ```
 
 Response (`200`):
@@ -96,7 +100,8 @@ Response (`200`):
   "value": 50,
   "currency": "USD",
   "expiresAt": "2027-12-31",
-  "status": "valid"
+  "status": "valid",
+  "brandId": "steam"
 }
 ```
 
@@ -192,6 +197,7 @@ Response:
   "items": [
     {
       "id": "RDM-10482",
+      "brandId": "steam",
       "amount": 50,
       "currency": "USD",
       "status": "completed",
@@ -209,7 +215,8 @@ Response:
 ## Server operations
 
 - `GET /api/health` returns `{ "status": "ok" }`.
-- Cards are stored by HMAC digest, not by plaintext code. Production inventory is imported out-of-band with `npm run api:import-cards:built -- <csv-file>` after building; the CSV columns are `code,value,currency,expiresAt`.
+- Cards are stored by HMAC digest, not by plaintext code. Production inventory is imported out-of-band with `npm run api:import-cards:built -- <csv-file>` after building; the CSV columns are `code,brandId,value,currency,expiresAt`. `brandId` defaults to `other` when omitted.
+- The selectable brand catalog does not connect to brand-owned redemption systems or create inventory. Only valid card codes imported for the selected brand can be redeemed.
 - Verification resend, password reset, and redemption receipt emails are written to a SQLite outbox and retried after temporary SMTP failures.
 - Local development seeds three sample cards and previews verification/reset email content in the API terminal when SMTP is not configured. This behavior is disabled in production.
 - The default IP rate limiter is process-local. Use a shared store if deploying multiple API instances.

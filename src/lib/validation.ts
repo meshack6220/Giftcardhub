@@ -3,7 +3,7 @@ import { isGiftCardCodeValid } from './code'
 
 export const codeSchema = z
   .string()
-  .refine(isGiftCardCodeValid, 'Enter a valid 16-character gift card code.')
+  .refine(isGiftCardCodeValid, 'Enter a code with 8 to 32 letters or numbers.')
 export const emailSchema = z.string().trim().email('Enter a valid email address.')
 
 export const redeemSchema = z.object({ code: codeSchema })

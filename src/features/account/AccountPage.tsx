@@ -7,6 +7,7 @@ import { logout } from '../../api/auth'
 import { getApiError } from '../../api/client'
 import { Button, Card, EmptyState, Skeleton, Alert } from '../../components/ui'
 import { formatCurrency } from '../../lib/code'
+import { getGiftCardBrandName } from '../../lib/giftCardBrands'
 
 export function AccountPage() {
   const [page, setPage] = useState(1)
@@ -150,11 +151,14 @@ export function AccountPage() {
         ) : (
           <Card className="overflow-hidden p-0">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
+              <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="bg-cream text-xs uppercase tracking-wide text-muted dark:bg-[#141d17]">
                   <tr>
                     <th scope="col" className="px-6 py-4 font-semibold">
                       Receipt
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-semibold">
+                      Gift card
                     </th>
                     <th scope="col" className="px-6 py-4 font-semibold">
                       Date
@@ -175,6 +179,9 @@ export function AccountPage() {
                     <tr key={item.id}>
                       <td className="px-6 py-4 font-mono font-medium text-ink dark:text-white">
                         {item.id}
+                      </td>
+                      <td className="px-6 py-4 text-muted">
+                        {getGiftCardBrandName(item.brandId)}
                       </td>
                       <td className="px-6 py-4 text-muted">
                         {new Date(item.redeemedAt).toLocaleDateString()}

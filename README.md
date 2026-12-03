@@ -58,17 +58,21 @@ Copy `.env.example` to `.env` and set:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | SMTP transport for verification, password reset, and receipt emails.                                           |
 | `PASSWORD_RESET_URL`                                                               | Frontend reset-password URL used in reset emails.                                                              |
 
-In API development mode, the server seeds `GIFT-2025-ABCD-1234` (valid, USD 50), `REDE-EMED-1234-5678` (already redeemed), and `EXPI-RED0-1234-5678` (expired). Other codes are invalid. Without SMTP configured, verification and reset messages are previewed in the API terminal; use the six-digit verification code printed there. In MSW mode, the verification code is `123456`; the pre-verified demo account is `alex@example.com` with any password of at least 8 characters.
+In API development mode, the server seeds test-only cards for the selectable brands. Examples include `GIFT2025ABCD1234` (Steam Wallet, USD 50), `AMAZONDEMO0001` (Amazon, USD 30), `GOOGLEPLAY0001` (Google Play, USD 20), and `RAZERGOLD0001` (Razer Gold, USD 25). It also seeds redeemed and expired examples. These are not real gift card codes; other codes are invalid unless imported. Without SMTP configured, verification and reset messages are previewed in the API terminal; use the six-digit verification code printed there. In MSW mode, the verification code is `123456`; the pre-verified demo account is `alex@example.com` with any password of at least 8 characters.
+
+Other development-only examples: `APPLEGIFT0001` (Apple), `PLAYSTATION0001` (PlayStation), `XBOXGIFT0001` (Xbox), `ROBLOXGIFT0001` (Roblox), `NETFLIXGIFT01` (Netflix), `SPOTIFYGIFT01` (Spotify), `NINTENDOGIFT01` (Nintendo eShop), `WALMARTGIFT01` (Walmart), and `OTHERGIFT0001` (Other).
 
 ### Gift card inventory
 
-Production mode does not seed demo cards. After building, import real card inventory from a private CSV with columns `code,value,currency,expiresAt` (date format `YYYY-MM-DD`):
+Production mode does not seed demo cards. After building, import real card inventory from a private CSV with columns `code,brandId,value,currency,expiresAt` (date format `YYYY-MM-DD`):
 
 ```sh
 npm run api:import-cards:built -- ./private-cards.csv
 ```
 
-Card codes are HMAC-hashed before storage; the importer never prints card values or codes. Protect and remove the source CSV after import.
+Supported `brandId` values are `amazon`, `steam`, `google-play`, `razer-gold`, `apple`, `playstation`, `xbox`, `roblox`, `netflix`, `spotify`, `nintendo-eshop`, `walmart`, and `other`. Codes may contain 8–32 letters or numbers; spaces and dashes are ignored. Card codes are HMAC-hashed before storage; the importer never prints card values or codes. Protect and remove the source CSV after import.
+
+The brand picker is a catalog only; it does not connect to Amazon, Steam, Google, or other brand systems. A user can redeem a card only when its valid code and brand have been added to Giftly's inventory.
 
 ### Backend deployment notes
 

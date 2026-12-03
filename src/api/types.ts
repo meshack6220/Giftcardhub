@@ -1,19 +1,33 @@
 export type GiftCardStatus = 'valid' | 'redeemed' | 'expired' | 'invalid'
 
+export interface GiftCardBrand {
+  id: string
+  name: string
+  category: string
+}
+
 export interface GiftCard {
   status: GiftCardStatus
   value: number
   currency: string
   expiresAt: string
+  brandId: string
+}
+
+export interface GiftCardLookupRequest {
+  code: string
+  brandId: string
 }
 
 export interface RedemptionRequest {
   code: string
+  brandId: string
   destination: { type: 'wallet' } | { type: 'email'; email: string }
 }
 
 export interface RedemptionReceipt {
   redemptionId: string
+  brandId: string
   amount: number
   currency: string
   newBalance: number
@@ -62,6 +76,7 @@ export type RedemptionStatus = 'completed' | 'pending' | 'failed'
 
 export interface Redemption {
   id: string
+  brandId: string
   amount: number
   currency: string
   status: RedemptionStatus

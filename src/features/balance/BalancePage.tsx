@@ -6,8 +6,10 @@ import { ArrowRight, Wallet } from 'lucide-react'
 import { getGiftCardBalance } from '../../api/giftcards'
 import { getApiError } from '../../api/client'
 import type { GiftCard } from '../../api/types'
+import { GiftCardBrandSelector } from '../../components/GiftCardBrandSelector'
 import { Alert, Button, Card, CodeInput } from '../../components/ui'
 import { formatCurrency, maskGiftCardCode, normalizeGiftCardCode } from '../../lib/code'
+import { getGiftCardBrandName } from '../../lib/giftCardBrands'
 import { codeSchema } from '../../lib/validation'
 import { z } from 'zod'
 
@@ -16,6 +18,8 @@ const balanceSchema = z.object({ code: codeSchema })
 export function BalancePage() {
   const [result, setResult] = useState<GiftCard | null>(null)
   const [checkedCode, setCheckedCode] = useState<string | null>(null)
+  const [brandId, setBrandId] = useState('')
+  const [brandError, setBrandError] = useState('')
   const [apiError, setApiError] = useState<{
     code: string
     message: string
@@ -43,8 +47,13 @@ export function BalancePage() {
   async function submit({ code }: { code: string }) {
     setApiError(null)
     setResult(null)
+    if (!brandId) {
+      setBrandError('Select the brand shown on your gift card.')
+      return
+    }
+    setBrandError('')
     try {
-      const card = await lookup.mutateAsync(code)
+      const card = await lookup.mutateAsync({ code, brandId })
       setCheckedCode(code)
       if (card.status === 'invalid')
         setApiError({
@@ -84,6 +93,20 @@ export function BalancePage() {
       </div>
       <Card>
         <form className="space-y-5" noValidate onSubmit={handleSubmit(submit)}>
+          <GiftCardBrandSelector
+            value={brandId}
+            onChange={(value) => {
+              setBrandId(value)
+              setBrandError('')
+              setApiError(null)
+              if (checkedCode) {
+                reset({ code: '' })
+                setCheckedCode(null)
+                setResult(null)
+              }
+            }}
+            error={brandError}
+          />
           <Controller
             name="code"
             control={control}
@@ -91,7 +114,7 @@ export function BalancePage() {
               <CodeInput
                 {...field}
                 label="Gift card code"
-                placeholder="XXXX-XXXX-XXXX-XXXX"
+                placeholder="Enter your card code"
                 value={checkedCode ? maskGiftCardCode(checkedCode) : field.value}
                 readOnly={Boolean(checkedCode)}
                 error={errors.code?.message}
@@ -151,6 +174,9 @@ export function BalancePage() {
               <p className="mt-2 text-4xl font-bold text-forest">
                 {formatCurrency(result.value, result.currency)}
               </p>
+              <p className="mt-2 text-sm font-medium text-ink dark:text-white">
+                {getGiftCardBrandName(result.brandId)}
+              </p>
               <p className="mt-3 text-sm text-muted">
                 Expires {new Date(result.expiresAt).toLocaleDateString()}
               </p>
@@ -166,6 +192,7 @@ export function BalancePage() {
                 setCheckedCode(null)
                 setResult(null)
                 setApiError(null)
+                setBrandError('')
               }}
             >
               Check another card <ArrowRight size={16} />

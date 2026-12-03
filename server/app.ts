@@ -15,8 +15,10 @@ import {
   sha256,
   verifyPassword,
 } from './crypto.js'
+import { GIFT_CARD_BRAND_IDS, type GiftCardBrandId } from './giftCardBrands.js'
 
 const emailSchema = z.string().trim().email().max(254)
+const brandIdSchema = z.enum(GIFT_CARD_BRAND_IDS)
 const passwordSchema = z.string().min(8).max(128)
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -24,7 +26,10 @@ const registerSchema = z.object({
   password: passwordSchema,
 })
 const loginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(128) })
-const codeRequestSchema = z.object({ code: z.string().trim().min(1).max(64) })
+const codeRequestSchema = z.object({
+  code: z.string().trim().min(1).max(64),
+  brandId: brandIdSchema,
+})
 const verifyEmailSchema = z.object({
   email: emailSchema,
   code: z.string().regex(/^\d{6}$/),
@@ -35,6 +40,7 @@ const resetPasswordSchema = z.object({
 })
 const redemptionSchema = z.object({
   code: z.string().trim().min(1).max(64),
+  brandId: brandIdSchema,
   destination: z.discriminatedUnion('type', [
     z.object({ type: z.literal('wallet') }),
     z.object({ type: z.literal('email'), email: emailSchema }),
@@ -70,10 +76,12 @@ interface GiftCardRow {
   remaining_value: number
   currency: string
   expires_at: string
+  brand_id: GiftCardBrandId
 }
 
 interface RedemptionResponse {
   redemptionId: string
+  brandId: GiftCardBrandId
   amount: number
   currency: string
   newBalance: number
@@ -251,25 +259,30 @@ function createLimiter(limit: number, windowMs: number) {
 function lookupGiftCard(
   db: Database,
   codeHash: string,
+  brandId: GiftCardBrandId,
 ): {
   status: 'valid' | 'redeemed' | 'expired' | 'invalid'
   value: number
   currency: string
   expiresAt: string
+  brandId: GiftCardBrandId
 } {
   const card = db
     .prepare(
-      'SELECT initial_value, remaining_value, currency, expires_at FROM gift_cards WHERE code_hash = ?',
+      'SELECT initial_value, remaining_value, currency, expires_at, brand_id FROM gift_cards WHERE code_hash = ? AND brand_id = ?',
     )
-    .get(codeHash) as GiftCardRow | undefined
+    .get(codeHash, brandId) as GiftCardRow | undefined
 
-  if (!card) return { status: 'invalid', value: 0, currency: 'USD', expiresAt: '' }
+  if (!card) {
+    return { status: 'invalid', value: 0, currency: 'USD', expiresAt: '', brandId }
+  }
   if (card.remaining_value <= 0) {
     return {
       status: 'redeemed',
       value: card.remaining_value,
       currency: card.currency,
       expiresAt: card.expires_at,
+      brandId: card.brand_id,
     }
   }
   if (card.expires_at < new Date().toISOString().slice(0, 10)) {
@@ -278,6 +291,7 @@ function lookupGiftCard(
       value: card.remaining_value,
       currency: card.currency,
       expiresAt: card.expires_at,
+      brandId: card.brand_id,
     }
   }
   return {
@@ -285,6 +299,7 @@ function lookupGiftCard(
     value: card.remaining_value,
     currency: card.currency,
     expiresAt: card.expires_at,
+    brandId: card.brand_id,
   }
 }
 
@@ -676,9 +691,12 @@ export function createApp({ db, config, mailer }: AppDependencies): express.Expr
     ).count
     const items = db
       .prepare(
-        `SELECT id, amount, currency, status, redeemed_at, destination_type, destination_email
-         FROM redemptions WHERE user_id = ? ${whereStatus}
-         ORDER BY redeemed_at DESC LIMIT ? OFFSET ?`,
+        `SELECT r.id, r.amount, r.currency, r.status, r.redeemed_at,
+                r.destination_type, r.destination_email, g.brand_id
+         FROM redemptions r
+         JOIN gift_cards g ON g.code_hash = r.code_hash
+         WHERE r.user_id = ? ${whereStatus}
+         ORDER BY r.redeemed_at DESC LIMIT ? OFFSET ?`,
       )
       .all(...args, limit, (page - 1) * limit) as Array<{
       id: string
@@ -688,10 +706,12 @@ export function createApp({ db, config, mailer }: AppDependencies): express.Expr
       redeemed_at: string
       destination_type: string
       destination_email: string | null
+      brand_id: GiftCardBrandId
     }>
     response.json({
       items: items.map((item) => ({
         id: item.id,
+        brandId: item.brand_id,
         amount: item.amount,
         currency: item.currency,
         status: item.status,
@@ -717,12 +737,18 @@ export function createApp({ db, config, mailer }: AppDependencies): express.Expr
         return
       }
       const code = normalizeCardCode(parsed.data.code)
-      if (!/^[A-Z0-9]{16}$/.test(code)) {
-        response.json({ status: 'invalid', value: 0, currency: 'USD', expiresAt: '' })
+      if (!/^[A-Z0-9]{8,32}$/.test(code)) {
+        response.json({
+          status: 'invalid',
+          value: 0,
+          currency: 'USD',
+          expiresAt: '',
+          brandId: parsed.data.brandId,
+        })
         return
       }
       const codeHash = hashSecret(code, config.giftCardPepper)
-      response.json(lookupGiftCard(db, codeHash))
+      response.json(lookupGiftCard(db, codeHash, parsed.data.brandId))
     },
   )
 
@@ -737,11 +763,19 @@ export function createApp({ db, config, mailer }: AppDependencies): express.Expr
         return
       }
       const code = normalizeCardCode(parsed.data.code)
-      if (!/^[A-Z0-9]{16}$/.test(code)) {
-        response.json({ status: 'invalid', value: 0, currency: 'USD', expiresAt: '' })
+      if (!/^[A-Z0-9]{8,32}$/.test(code)) {
+        response.json({
+          status: 'invalid',
+          value: 0,
+          currency: 'USD',
+          expiresAt: '',
+          brandId: parsed.data.brandId,
+        })
         return
       }
-      response.json(lookupGiftCard(db, hashSecret(code, config.giftCardPepper)))
+      response.json(
+        lookupGiftCard(db, hashSecret(code, config.giftCardPepper), parsed.data.brandId),
+      )
     },
   )
 
@@ -781,7 +815,7 @@ export function createApp({ db, config, mailer }: AppDependencies): express.Expr
         return
       }
       const code = normalizeCardCode(parsed.data.code)
-      if (!/^[A-Z0-9]{16}$/.test(code)) {
+      if (!/^[A-Z0-9]{8,32}$/.test(code)) {
         respondError(response, 400, 'INVALID_CODE', 'This gift card code is invalid.')
         return
       }
@@ -790,6 +824,7 @@ export function createApp({ db, config, mailer }: AppDependencies): express.Expr
       const payloadHash = sha256(
         JSON.stringify({
           codeHash,
+          brandId: parsed.data.brandId,
           destination:
             destination.type === 'wallet'
               ? destination
@@ -819,7 +854,7 @@ export function createApp({ db, config, mailer }: AppDependencies): express.Expr
         }
 
         const createRedemption = db.transaction(() => {
-          const card = lookupGiftCard(db, codeHash)
+          const card = lookupGiftCard(db, codeHash, parsed.data.brandId)
           if (card.status !== 'valid') return { status: card.status } as const
           const user = db
             .prepare('SELECT wallet_balance, email FROM users WHERE id = ?')
@@ -857,6 +892,7 @@ export function createApp({ db, config, mailer }: AppDependencies): express.Expr
 
           const result: RedemptionResponse = {
             redemptionId,
+            brandId: card.brandId,
             amount: card.value,
             currency: card.currency,
             newBalance,

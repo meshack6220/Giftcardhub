@@ -35,7 +35,8 @@ const schema = `
     initial_value REAL NOT NULL,
     remaining_value REAL NOT NULL,
     currency TEXT NOT NULL,
-    expires_at TEXT NOT NULL
+    expires_at TEXT NOT NULL,
+    brand_id TEXT NOT NULL DEFAULT 'other'
   );
   CREATE TABLE IF NOT EXISTS redemptions (
     id TEXT PRIMARY KEY,
@@ -83,6 +84,12 @@ export function openDatabase(
   const db = new BetterSqlite3(filename)
   db.pragma('journal_mode = WAL')
   db.exec(schema)
+  const giftCardColumns = db.prepare('PRAGMA table_info(gift_cards)').all() as Array<{
+    name: string
+  }>
+  if (!giftCardColumns.some((column) => column.name === 'brand_id')) {
+    db.exec("ALTER TABLE gift_cards ADD COLUMN brand_id TEXT NOT NULL DEFAULT 'other'")
+  }
   const outboxColumns = db.prepare('PRAGMA table_info(email_outbox)').all() as Array<{
     name: string
   }>
@@ -100,13 +107,125 @@ export function openDatabase(
 }
 
 function seedCards(db: Database, pepper: string): void {
+  const demoCards = [
+    {
+      code: 'GIFT2025ABCD1234',
+      value: 50,
+      remaining: 50,
+      expires: '2027-12-31',
+      brand: 'steam',
+    },
+    {
+      code: 'REDEEMED12345678',
+      value: 25,
+      remaining: 0,
+      expires: '2027-06-30',
+      brand: 'amazon',
+    },
+    {
+      code: 'EXPIRED012345678',
+      value: 40,
+      remaining: 40,
+      expires: '2024-01-01',
+      brand: 'google-play',
+    },
+    {
+      code: 'AMAZONDEMO0001',
+      value: 30,
+      remaining: 30,
+      expires: '2027-12-31',
+      brand: 'amazon',
+    },
+    {
+      code: 'GOOGLEPLAY0001',
+      value: 20,
+      remaining: 20,
+      expires: '2027-12-31',
+      brand: 'google-play',
+    },
+    {
+      code: 'RAZERGOLD0001',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'razer-gold',
+    },
+    {
+      code: 'APPLEGIFT0001',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'apple',
+    },
+    {
+      code: 'PLAYSTATION0001',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'playstation',
+    },
+    {
+      code: 'XBOXGIFT0001',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'xbox',
+    },
+    {
+      code: 'ROBLOXGIFT0001',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'roblox',
+    },
+    {
+      code: 'NETFLIXGIFT01',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'netflix',
+    },
+    {
+      code: 'SPOTIFYGIFT01',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'spotify',
+    },
+    {
+      code: 'NINTENDOGIFT01',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'nintendo-eshop',
+    },
+    {
+      code: 'WALMARTGIFT01',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'walmart',
+    },
+    {
+      code: 'OTHERGIFT0001',
+      value: 25,
+      remaining: 25,
+      expires: '2027-12-31',
+      brand: 'other',
+    },
+  ]
   const insert = db.prepare(
-    'INSERT OR IGNORE INTO gift_cards (code_hash, initial_value, remaining_value, currency, expires_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT OR IGNORE INTO gift_cards (code_hash, initial_value, remaining_value, currency, expires_at, brand_id) VALUES (?, ?, ?, ?, ?, ?)',
+  )
+  const updateLegacyBrand = db.prepare(
+    "UPDATE gift_cards SET brand_id = ? WHERE code_hash = ? AND brand_id = 'other'",
   )
   const seed = db.transaction(() => {
-    insert.run(hashSecret('GIFT2025ABCD1234', pepper), 50, 50, 'USD', '2027-12-31')
-    insert.run(hashSecret('REDEEMED12345678', pepper), 25, 0, 'USD', '2027-06-30')
-    insert.run(hashSecret('EXPIRED012345678', pepper), 40, 40, 'USD', '2024-01-01')
+    for (const card of demoCards) {
+      const codeHash = hashSecret(card.code, pepper)
+      insert.run(codeHash, card.value, card.remaining, 'USD', card.expires, card.brand)
+      updateLegacyBrand.run(card.brand, codeHash)
+    }
   })
   seed()
 }

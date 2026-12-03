@@ -14,7 +14,7 @@ const faqs = [
   {
     question: 'How do I redeem a gift card?',
     answer:
-      'Enter the 16-character code on the redeem page, confirm the card value, and choose a wallet or email delivery.',
+      'Select your gift card brand, enter its code, confirm the value, and choose wallet or email delivery.',
   },
   {
     question: 'Can I check my balance without redeeming?',

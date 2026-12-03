@@ -3,13 +3,20 @@ import { isGiftCardCodeValid, maskGiftCardCode, normalizeGiftCardCode } from './
 import { codeSchema, emailSchema } from './validation'
 
 describe('gift card code utilities', () => {
-  it('formats pasted text as uppercase groups and caps it at 16 characters', () => {
-    expect(normalizeGiftCardCode('gift 2025 abcd 1234 extra')).toBe('GIFT-2025-ABCD-1234')
+  it('formats pasted text as uppercase groups and preserves long input for validation', () => {
+    expect(normalizeGiftCardCode('gift 2025 abcd 1234 extra')).toBe(
+      'GIFT-2025-ABCD-1234-EXTR-A',
+    )
+    expect(normalizeGiftCardCode('a'.repeat(40))).toBe(
+      'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA-AAAA',
+    )
   })
 
-  it('validates only four groups of four alphanumeric characters', () => {
+  it('accepts card codes between 8 and 32 characters', () => {
     expect(isGiftCardCodeValid('GIFT-2025-ABCD-1234')).toBe(true)
-    expect(isGiftCardCodeValid('GIFT-2025-ABCD-12')).toBe(false)
+    expect(isGiftCardCodeValid('STEAM123')).toBe(true)
+    expect(isGiftCardCodeValid('A'.repeat(33))).toBe(false)
+    expect(isGiftCardCodeValid('SHORT7')).toBe(false)
   })
 
   it('masks every group except the last four characters', () => {
@@ -18,9 +25,10 @@ describe('gift card code utilities', () => {
 })
 
 describe('form validators', () => {
-  it('rejects invalid codes and accepts valid formatted codes', () => {
+  it('rejects invalid codes and accepts varied card code lengths', () => {
     expect(codeSchema.safeParse('bad').success).toBe(false)
     expect(codeSchema.safeParse('GIFT-2025-ABCD-1234').success).toBe(true)
+    expect(codeSchema.safeParse('STEAM123').success).toBe(true)
   })
 
   it('validates email addresses', () => {

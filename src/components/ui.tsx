@@ -112,7 +112,7 @@ export const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(function C
         </p>
       ) : (
         <p id="code-format" className="text-sm text-muted">
-          16 characters, grouped in fours
+          8–32 letters or numbers; spaces and dashes are optional
         </p>
       )}
     </div>

@@ -4,9 +4,11 @@ import { z } from 'zod'
 import { loadConfig } from './config.js'
 import { openDatabase } from './database.js'
 import { hashSecret } from './crypto.js'
+import { GIFT_CARD_BRAND_IDS } from './giftCardBrands.js'
 
 const rowSchema = z.object({
   code: z.string().trim(),
+  brandId: z.enum(GIFT_CARD_BRAND_IDS).default('other'),
   value: z.coerce.number().finite().positive().max(100_000),
   currency: z
     .string()
@@ -35,7 +37,7 @@ if (!filename) {
       const parsed = rowSchema.safeParse(record)
       if (!parsed.success) throw new Error('CSV contains an invalid gift card row.')
       const code = parsed.data.code.toUpperCase().replace(/[^A-Z0-9]/g, '')
-      if (!/^[A-Z0-9]{16}$/.test(code)) {
+      if (!/^[A-Z0-9]{8,32}$/.test(code)) {
         throw new Error('CSV contains an invalid gift card row.')
       }
       const expiry = new Date(`${parsed.data.expiresAt}T00:00:00.000Z`)
@@ -50,16 +52,24 @@ if (!filename) {
         value: parsed.data.value,
         currency: parsed.data.currency,
         expiresAt: parsed.data.expiresAt,
+        brandId: parsed.data.brandId,
       }
     })
 
     const insert = db.prepare(
-      `INSERT INTO gift_cards (code_hash, initial_value, remaining_value, currency, expires_at)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO gift_cards (code_hash, initial_value, remaining_value, currency, expires_at, brand_id)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     )
     const importCards = db.transaction(() => {
       for (const card of cards) {
-        insert.run(card.codeHash, card.value, card.value, card.currency, card.expiresAt)
+        insert.run(
+          card.codeHash,
+          card.value,
+          card.value,
+          card.currency,
+          card.expiresAt,
+          card.brandId,
+        )
       }
     })
     importCards()

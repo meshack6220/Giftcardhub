@@ -1,13 +1,22 @@
 import { api } from './client'
-import type { GiftCard, RedemptionReceipt, RedemptionRequest } from './types'
+import type {
+  GiftCard,
+  GiftCardLookupRequest,
+  RedemptionReceipt,
+  RedemptionRequest,
+} from './types'
 
-export async function validateGiftCard(code: string): Promise<GiftCard> {
-  const { data } = await api.post<GiftCard>('/api/giftcards/validate', { code })
+export async function validateGiftCard(
+  request: GiftCardLookupRequest,
+): Promise<GiftCard> {
+  const { data } = await api.post<GiftCard>('/api/giftcards/validate', request)
   return data
 }
 
-export async function getGiftCardBalance(code: string): Promise<GiftCard> {
-  const { data } = await api.post<GiftCard>('/api/giftcards/balance', { code })
+export async function getGiftCardBalance(
+  request: GiftCardLookupRequest,
+): Promise<GiftCard> {
+  const { data } = await api.post<GiftCard>('/api/giftcards/balance', request)
   return data
 }
 

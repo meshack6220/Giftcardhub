@@ -7,8 +7,10 @@ import { Link } from 'react-router-dom'
 import { redeemGiftCard, validateGiftCard } from '../../api/giftcards'
 import { getApiError } from '../../api/client'
 import type { GiftCard, RedemptionReceipt, RedemptionRequest } from '../../api/types'
+import { GiftCardBrandSelector } from '../../components/GiftCardBrandSelector'
 import { Alert, Button, Card, CodeInput, Input, Stepper } from '../../components/ui'
 import { formatCurrency, maskGiftCardCode, normalizeGiftCardCode } from '../../lib/code'
+import { getGiftCardBrandName } from '../../lib/giftCardBrands'
 import { emailSchema, redeemSchema } from '../../lib/validation'
 
 type FormValues = { code: string }
@@ -21,6 +23,8 @@ function createIdempotencyKey(): string {
 export function RedeemPage() {
   const [step, setStep] = useState(0)
   const [card, setCard] = useState<GiftCard | null>(null)
+  const [brandId, setBrandId] = useState('')
+  const [brandError, setBrandError] = useState('')
   const [receipt, setReceipt] = useState<RedemptionReceipt | null>(null)
   const [destination, setDestination] = useState<Destination>('wallet')
   const [email, setEmail] = useState('')
@@ -62,8 +66,13 @@ export function RedeemPage() {
 
   async function submitCode({ code }: FormValues) {
     setApiError(null)
+    if (!brandId) {
+      setBrandError('Select the brand shown on your gift card.')
+      return
+    }
+    setBrandError('')
     try {
-      const result = await validation.mutateAsync(code)
+      const result = await validation.mutateAsync({ code, brandId })
       if (result.status !== 'valid') {
         const messages = {
           invalid: [
@@ -101,6 +110,7 @@ export function RedeemPage() {
     setApiError(null)
     const request = {
       code: getValues('code'),
+      brandId,
       destination:
         destination === 'wallet'
           ? ({ type: 'wallet' } as const)
@@ -172,12 +182,21 @@ export function RedeemPage() {
       <Card>
         {step === 0 && (
           <form onSubmit={handleSubmit(submitCode)} noValidate className="space-y-5">
+            <GiftCardBrandSelector
+              value={brandId}
+              onChange={(value) => {
+                setBrandId(value)
+                setBrandError('')
+                setApiError(null)
+              }}
+              error={brandError}
+            />
             <div>
               <h2 className="text-lg font-bold text-ink dark:text-white">
                 Enter your gift card code
               </h2>
               <p className="mt-1 text-sm text-muted">
-                Find the code on the back of your card or in your delivery email.
+                Enter the code exactly as shown on the card or in your delivery email.
               </p>
             </div>
             <Controller
@@ -187,7 +206,7 @@ export function RedeemPage() {
                 <CodeInput
                   {...field}
                   label="Gift card code"
-                  placeholder="XXXX-XXXX-XXXX-XXXX"
+                  placeholder="Enter your card code"
                   error={errors.code?.message}
                   onChange={(event) =>
                     field.onChange(normalizeGiftCardCode(event.target.value))
@@ -252,6 +271,9 @@ export function RedeemPage() {
             <div className="rounded-2xl bg-mint p-6 dark:bg-[#20382b]">
               <div className="flex items-start justify-between gap-4">
                 <div>
+                  <p className="text-sm font-semibold text-forest">
+                    {getGiftCardBrandName(card.brandId)}
+                  </p>
                   <p className="text-sm text-muted">Gift card value</p>
                   <p className="mt-1 text-4xl font-bold tracking-tight text-forest">
                     {formatCurrency(card.value, card.currency)}
@@ -410,6 +432,12 @@ export function RedeemPage() {
               Your gift is on its way. Thanks for using Giftly.
             </p>
             <div className="my-6 rounded-xl bg-cream p-5 text-left dark:bg-[#141d17]">
+              <div className="flex justify-between gap-4 py-2 text-sm">
+                <span className="text-muted">Gift card</span>
+                <strong className="text-ink dark:text-white">
+                  {getGiftCardBrandName(receipt.brandId)}
+                </strong>
+              </div>
               <div className="flex justify-between gap-4 py-2 text-sm">
                 <span className="text-muted">Amount</span>
                 <strong className="text-ink dark:text-white">

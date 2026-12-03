@@ -16,6 +16,7 @@ test('redeems a valid gift card into the wallet', async ({ page }) => {
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Redeem' })
     .click()
+  await page.getByRole('radio', { name: /steam wallet/i }).check()
   await page.getByLabel('Gift card code').fill('GIFT-2025-ABCD-1234')
   await page.getByRole('button', { name: /validate gift card/i }).click()
   await expect(page.getByText('$50.00')).toBeVisible()
