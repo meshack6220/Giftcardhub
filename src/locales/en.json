@@ -1,0 +1,10 @@
+{
+  "nav": {
+    "redeem": "Redeem",
+    "balance": "Check balance",
+    "help": "Help",
+    "account": "Account",
+    "signIn": "Sign in",
+    "getStarted": "Get started"
+  }
+}

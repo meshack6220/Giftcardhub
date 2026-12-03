@@ -1,0 +1,10 @@
+{
+  "nav": {
+    "redeem": "Canjear",
+    "balance": "Consultar saldo",
+    "help": "Ayuda",
+    "account": "Cuenta",
+    "signIn": "Iniciar sesión",
+    "getStarted": "Comenzar"
+  }
+}
